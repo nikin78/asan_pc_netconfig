@@ -26,9 +26,7 @@ namespace AsanPcNetConfig
             }
 
             Version asmVer = typeof(Program).Assembly.GetName().Version;
-            return asmVer != null
-                ? String.Format("v{0}.{1}.{2}", asmVer.Major, asmVer.Minor, asmVer.Build)
-                : "v0.10.0";
+            return String.Format("v{0}.{1}.{2}", asmVer.Major, asmVer.Minor, asmVer.Build);
         }
 
         [STAThread]
@@ -65,6 +63,8 @@ namespace AsanPcNetConfig
                 {
                     smokeForm.Shown += delegate
                     {
+                        smokeForm.Refresh();
+                        Console.WriteLine("GUI_READY");
                         smokeForm.BeginInvoke(new Action(delegate { smokeForm.Close(); }));
                     };
                     Application.Run(smokeForm);

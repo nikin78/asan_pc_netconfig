@@ -144,7 +144,8 @@ function Resolve-BuildTool {
 }
 
 $projectDir = Split-Path -Parent $csprojPath
-$stagingRoot = Join-Path $projectDir ('obj\build-stage-' + [guid]::NewGuid().ToString('N'))
+$stagingParent = [IO.Path]::GetFullPath((Join-Path $projectDir 'obj'))
+$stagingRoot = [IO.Path]::GetFullPath((Join-Path $stagingParent ('build-stage-' + [guid]::NewGuid().ToString('N'))))
 $buildOutDir = Join-Path $stagingRoot 'out'
 [void][IO.Directory]::CreateDirectory($buildOutDir)
 
@@ -289,7 +290,7 @@ try {
         $manifestPath = Join-Path $projectDir 'app.manifest'
         $csFiles = @(Get-ChildItem -LiteralPath $projectDir -Filter '*.cs' -Recurse -File |
             Where-Object {
-                $_.FullName -notmatch '\\(bin|obj)\\' -and $_.Name -ne 'VersionInfo.cs'
+                $_.FullName -notmatch '\\(bin|obj)\\'
             } | Select-Object -ExpandProperty FullName)
         $csFiles += $generatedVersionPath
 
@@ -297,6 +298,7 @@ try {
             '/nologo'
             '/target:winexe'
             '/platform:anycpu'
+            '/define:GENERATED_VERSION'
             '/optimize+'
             '/warnaserror+'
             "/win32manifest:$manifestPath"
@@ -337,13 +339,26 @@ try {
         throw "Single-file WinExe constraint violated: external runtime DLL(s) detected in build output: $dllNames"
     }
 
-    # Verify PE Subsystem == WINDOWS_GUI (2)
-    $peBytes = [IO.File]::ReadAllBytes($compiledExe)
-    if ($peBytes.Length -lt 256 -or $peBytes[0] -ne 0x4D -or $peBytes[1] -ne 0x5A) {
-        throw 'Post-build check failed: Output file is not a valid PE executable.'
+    # Read only the DOS and PE header fields needed to verify WINDOWS_GUI (2).
+    $pe = [IO.BinaryReader]::new([IO.File]::OpenRead($compiledExe))
+    try {
+        if ($pe.BaseStream.Length -lt 64 -or $pe.ReadUInt16() -ne 0x5A4D) {
+            throw 'Post-build check failed: Output file has no valid DOS header.'
+        }
+        $pe.BaseStream.Position = 0x3C
+        $peOffset = $pe.ReadUInt32()
+        if ($peOffset -lt 64 -or ($peOffset + 94) -gt $pe.BaseStream.Length) {
+            throw 'Post-build check failed: Invalid PE header offset.'
+        }
+        $pe.BaseStream.Position = $peOffset
+        if ($pe.ReadUInt32() -ne 0x00004550) {
+            throw 'Post-build check failed: Missing PE signature.'
+        }
+        $pe.BaseStream.Position = $peOffset + 92
+        $subsystem = $pe.ReadUInt16()
+    } finally {
+        $pe.Dispose()
     }
-    $peOffset = [BitConverter]::ToInt32($peBytes, 0x3C)
-    $subsystem = [BitConverter]::ToUInt16($peBytes, $peOffset + 92)
     if ($subsystem -ne 2) {
         throw "Post-build check failed: Expected WinExe GUI subsystem (2), got $subsystem."
     }
@@ -382,7 +397,8 @@ try {
     }
     Write-Host ''
 } finally {
-    if (Test-Path -LiteralPath $stagingRoot) {
+    if ($stagingRoot.StartsWith($stagingParent + '\', [StringComparison]::OrdinalIgnoreCase) -and
+        (Test-Path -LiteralPath $stagingRoot)) {
         try {
             Remove-Item -LiteralPath $stagingRoot -Recurse -Force -ErrorAction SilentlyContinue
         } catch {

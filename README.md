@@ -1,15 +1,17 @@
 # Asan PC NetConfig
 
-Windows 10 / 11 PC 교체 전후의 고정 IPv4(`/24`), DNS, 컴퓨터 이름, 작업그룹, NetClient6 설정을 백업·복원하는 단일 파일 `.NET Framework 4.8` WinForms 유틸리티입니다.
+Windows 10 / 11 · .NET Framework 4.8 환경에서 고정 IPv4(`/24`), DNS, 컴퓨터 이름, 작업그룹, NetClient6 설정을 백업·복원합니다. v1.0.0은 C# WinForms로 구현한 단일 `WinExe`입니다.
 
 [![Latest Release](https://img.shields.io/github/v/release/nikin78/asan_pc_netconfig)](https://github.com/nikin78/asan_pc_netconfig/releases/latest)
 [![Windows 10 / 11 · .NET Framework 4.8](https://img.shields.io/badge/Windows%2010%2F11-.NET%20Framework%204.8-006769)](https://github.com/nikin78/asan_pc_netconfig)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
+[변경 기록](CHANGELOG.md)
+
 ## 빠른 시작
 
 1. [Releases](https://github.com/nikin78/asan_pc_netconfig/releases/latest)에서 `Asan_PC_NetConfig_v{VERSION}.exe` 단일 실행 파일을 다운로드합니다.
-2. 파일을 더블클릭하고 UAC 관리자 권한 요청을 승인합니다. 콘솔 창 없이 WinForms GUI가 즉시 열립니다.
+2. 파일을 더블클릭하고 UAC 관리자 권한 요청을 승인합니다. 콘솔 창 없이 WinForms가 열립니다.
 3. 기존 PC에서는 `1. 백업`에서 저장 위치 토글칩(`바탕화면` · `C:\` · `D:\` · `직접 선택...`)을 눌러 백업하고, 새 PC에서는 `2. 복원`에서 복원·개통 점검 후 `넷클라 설치 · 자동입력`을 실행합니다.
 
 ![Asan PC NetConfig 2페이지 GUI 및 NetClient6 도킹 사이드 창 예시](docs/images/gui_overview.svg)
@@ -51,13 +53,15 @@ flowchart LR
 Get-FileHash .\Asan_PC_NetConfig_v{VERSION}.exe -Algorithm SHA256
 ```
 
-`.NET Framework 4.8` 기본 SDK(`MSBuild.exe`)로 단일 `WinExe` 빌드 및 단위·UI 스모크 테스트를 실행합니다.
+Windows 기본 `MSBuild.exe`로 단일 `WinExe`를 빌드합니다. 현장 배포용 `-EmbedDb` 빌드는 로컬 `data/Asan_AssetDB.csv`와 `config/site.local.json`을 내장합니다. 기본 출력은 `dist/Asan_PC_NetConfig_v{VERSION}.exe`와 `dist/SHA256SUMS.txt`입니다.
 
 ```powershell
 .\scripts\build.ps1
 .\scripts\build.ps1 -EmbedDb
 .\tests\run_tests.ps1
 ```
+
+`-EmbedDb`로 빌드한 완제품은 `.\tests\run_tests.ps1 -EmbeddedExecutable .\dist\Asan_PC_NetConfig_v1.0.0.exe`로 리소스와 한글·읽기 전용 경로의 GUI 기동을 검사할 수 있습니다.
 
 ## 주의사항 및 라이선스
 

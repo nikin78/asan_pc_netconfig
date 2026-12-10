@@ -11,3 +11,9 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyCulture("")]
 [assembly: ComVisible(false)]
 [assembly: Guid("8a62e1e4-5e7b-4c7a-9b0d-2f4c1e8a9b01")]
+
+#if !GENERATED_VERSION
+[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyInformationalVersion("v1.0.0")]
+#endif

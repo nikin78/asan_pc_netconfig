@@ -1,9 +1,7 @@
-# ============================================================================
-# AsanPcNetConfig C# Core Engine Unit Test & Build Verification Runner
-# ============================================================================
+﻿# C# unit tests and standalone WinExe integration checks.
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification='Test runner reports colored pass/fail summaries.')]
 [CmdletBinding()]
-param()
+param([string]$EmbeddedExecutable = '')
 
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -25,10 +23,108 @@ function Resolve-TestMsBuild {
     throw 'MSBuild.exe not found.'
 }
 
+function Invoke-SmokeProcess {
+    param(
+        [string]$Executable,
+        [string]$Arguments,
+        [string]$TempRoot,
+        [switch]$WaitForGui
+    )
+
+    $startInfo = New-Object Diagnostics.ProcessStartInfo
+    $startInfo.FileName = $Executable
+    $startInfo.Arguments = $Arguments
+    $startInfo.WorkingDirectory = Split-Path -Parent $Executable
+    $startInfo.UseShellExecute = $false
+    $startInfo.RedirectStandardOutput = $true
+    $startInfo.EnvironmentVariables['TEMP'] = $TempRoot
+    $startInfo.EnvironmentVariables['TMP'] = $TempRoot
+    # Use the exact release binary with the runner's existing token and no UAC dialog.
+    $startInfo.EnvironmentVariables['__COMPAT_LAYER'] = 'RunAsInvoker'
+
+    $started = [Diagnostics.Stopwatch]::StartNew()
+    $process = [Diagnostics.Process]::Start($startInfo)
+    try {
+        if ($WaitForGui) {
+            $ready = $process.StandardOutput.ReadLineAsync()
+            if (-not $ready.Wait(10000) -or $ready.Result -cne 'GUI_READY') {
+                throw 'WinExe did not report the first GUI paint.'
+            }
+            $guiMilliseconds = $started.ElapsedMilliseconds
+        }
+        if (-not $process.WaitForExit(10000)) {
+            throw "WinExe $Arguments timed out."
+        }
+        if ($process.ExitCode -ne 0) {
+            throw "WinExe $Arguments returned non-zero exit code: $($process.ExitCode)."
+        }
+        if ($WaitForGui) { return $guiMilliseconds }
+    } finally {
+        if (-not $process.HasExited) {
+            $process.Kill()
+            [void]$process.WaitForExit(5000)
+        }
+        $process.Dispose()
+    }
+}
+
+function Test-ReadOnlyGuiStartup {
+    param([string]$Executable)
+
+    $tempRoot = Join-Path $testStage 'temp'
+    $launchFolder = Join-Path $tempRoot 'launch'
+    [void][IO.Directory]::CreateDirectory($launchFolder)
+    $copyPath = Join-Path $launchFolder '아산 PC 넷컨피그 (테스트).exe'
+    Copy-Item -LiteralPath $Executable -Destination $copyPath
+    $copy = Get-Item -LiteralPath $copyPath
+    $copy.IsReadOnly = $true
+    $hash = (Get-FileHash -LiteralPath $copyPath).Hash
+
+    $watcher = New-Object IO.FileSystemWatcher($launchFolder)
+    $watcher.IncludeSubdirectories = $true
+    $watcher.NotifyFilter = 'FileName, DirectoryName, LastWrite, Size, Attributes, CreationTime'
+    $signals = @('Created', 'Changed', 'Deleted', 'Renamed', 'Error')
+    $watchId = [guid]::NewGuid().ToString('N')
+    try {
+        foreach ($signal in $signals) {
+            Register-ObjectEvent -InputObject $watcher -EventName $signal -SourceIdentifier "$watchId.$signal" | Out-Null
+        }
+        $watcher.EnableRaisingEvents = $true
+        Invoke-SmokeProcess -Executable $copyPath -Arguments '--verify-core' -TempRoot $tempRoot
+        $guiMilliseconds = Invoke-SmokeProcess -Executable $copyPath -Arguments '--smoke-exit' -TempRoot $tempRoot -WaitForGui
+
+        # Allow queued filesystem notifications to arrive after the process exits.
+        Start-Sleep -Milliseconds 250
+        foreach ($signal in $signals) {
+            if (Get-Event -SourceIdentifier "$watchId.$signal" -ErrorAction SilentlyContinue) {
+                throw "Execution folder emitted an unexpected filesystem event: $signal."
+            }
+        }
+        $copy.Refresh()
+        if (-not $copy.IsReadOnly -or
+            @(Get-ChildItem -LiteralPath $launchFolder -Force).Count -ne 1 -or
+            $hash -ne (Get-FileHash -LiteralPath $copyPath).Hash) {
+            throw 'Execution folder was modified during the read-only WinExe smoke test.'
+        }
+
+        Write-Host "[PASS] WinExe --verify-core exited 0; --smoke-exit first GUI paint ${guiMilliseconds} ms, exit 0, Unicode read-only path, zero writes" -ForegroundColor Cyan
+    } finally {
+        $watcher.Dispose()
+        foreach ($signal in $signals) {
+            Unregister-Event -SourceIdentifier "$watchId.$signal" -ErrorAction SilentlyContinue
+            Remove-Event -SourceIdentifier "$watchId.$signal" -ErrorAction SilentlyContinue
+        }
+        $copy.IsReadOnly = $false
+    }
+}
+
 $msbuild = Resolve-TestMsBuild
-$testStage = Join-Path $PSScriptRoot ('AsanPcNetConfig.Tests\obj\test-run-' + [guid]::NewGuid().ToString('N'))
+$testStageParent = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'AsanPcNetConfig.Tests\obj'))
+$testStage = [IO.Path]::GetFullPath((Join-Path $testStageParent ('test-run-' + [guid]::NewGuid().ToString('N'))))
 $testOutDir = Join-Path $testStage 'out\'
-$sampleEmbedExe = Join-Path $projectRoot 'dist\Asan_PC_NetConfig.test-embedded.exe'
+$standaloneExe = Join-Path $testStage 'Asan_PC_NetConfig.test-standalone.exe'
+$sampleEmbedExe = Join-Path $testStage 'Asan_PC_NetConfig.test-embedded.exe'
+$version = (Get-Content -LiteralPath (Join-Path $projectRoot 'VERSION') -Raw).Trim()
 
 try {
     & $msbuild $testCsproj '/nologo' '/verbosity:minimal' '/t:Rebuild' '/p:Configuration=Release' '/p:Platform=AnyCPU' "/p:OutputPath=$testOutDir"
@@ -38,67 +134,30 @@ try {
 
     $testExe = Join-Path $testOutDir 'AsanPcNetConfig.Tests.exe'
     & $testExe
-    if ($LASTEXITCODE -ne 0) {
-        throw "Unit tests failed (ExitCode=$LASTEXITCODE)."
-    }
+    if ($LASTEXITCODE -ne 0) { throw "Unit tests failed (ExitCode=$LASTEXITCODE)." }
 
-    # Verify default standalone WinExe build
-    & $buildScript
-    # Verify -EmbedDb standalone WinExe build using sample tracked fixtures
+    & $buildScript -OutputPath $standaloneExe
     & $buildScript -EmbedDb `
         -AssetDbPath (Join-Path $projectRoot 'data\Asan_AssetDB.sample.csv') `
         -SiteConfigPath (Join-Path $projectRoot 'config\site.sample.json') `
         -OutputPath $sampleEmbedExe
 
-    if (-not (Test-Path -LiteralPath $sampleEmbedExe -PathType Leaf)) {
-        throw 'Embedded WinExe verification artifact was not created.'
-    }
+    & $testExe --verify-build $standaloneExe $version external
+    if ($LASTEXITCODE -ne 0) { throw 'Standalone build verification failed.' }
+    & $testExe --verify-build $sampleEmbedExe $version embedded
+    if ($LASTEXITCODE -ne 0) { throw 'Sample embedded build verification failed.' }
 
-    # Verify manifest resources inside compiled -EmbedDb WinExe
-    $asm = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($sampleEmbedExe))
-    $resNames = @($asm.GetManifestResourceNames())
-    if ($resNames -notcontains 'AsanPcNetConfig.Embedded.site.local.json' -or
-        $resNames -notcontains 'AsanPcNetConfig.Embedded.Asan_AssetDB.csv.gz') {
-        throw "Embedded manifest resources missing from -EmbedDb WinExe: $($resNames -join ', ')"
-    }
-    Write-Host "[PASS] Embedded WinExe manifest resources verified ($($resNames -join ', '))" -ForegroundColor Cyan
-
-    # Verify --verify-core and --smoke-exit return 0 with zero console window.
-    # If running non-elevated, build an asInvoker copy in $testStage so UAC does not block automated smoke checks.
-    $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
-    $isElevated = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
     $smokeTargetExe = $sampleEmbedExe
-    if (-not $isElevated) {
-        $smokeOutDir = Join-Path $testStage 'smoke-asinvoker\'
-        [void][IO.Directory]::CreateDirectory($smokeOutDir)
-        $appCsproj = Join-Path $projectRoot 'src\AsanPcNetConfig\AsanPcNetConfig.csproj'
-        & $msbuild $appCsproj '/nologo' '/verbosity:minimal' '/t:Rebuild' '/p:Configuration=Release' '/p:Platform=AnyCPU' '/p:NoWin32Manifest=true' "/p:OutputPath=$smokeOutDir" "/p:BaseIntermediateOutputPath=$($testStage)\smoke-obj\"
-        if ($LASTEXITCODE -ne 0) {
-            throw "Non-elevated smoke twin compilation failed (ExitCode=$LASTEXITCODE)."
-        }
-        $smokeTargetExe = Join-Path $smokeOutDir 'AsanPcNetConfig.exe'
+    if ($EmbeddedExecutable) {
+        $smokeTargetExe = (Resolve-Path -LiteralPath $EmbeddedExecutable).Path
+        & $testExe --verify-build $smokeTargetExe $version embedded
+        if ($LASTEXITCODE -ne 0) { throw 'Release embedded build verification failed.' }
     }
-
-    $verifyProc = Start-Process -FilePath $smokeTargetExe -ArgumentList '--verify-core' -Wait -PassThru
-    if ($verifyProc.ExitCode -ne 0) {
-        throw "WinExe --verify-core returned non-zero exit code: $($verifyProc.ExitCode)"
-    }
-    $verifyProc.Dispose()
-    Write-Host '[PASS] WinExe --verify-core smoke check exited 0' -ForegroundColor Cyan
-
-    $smokeProc = Start-Process -FilePath $smokeTargetExe -ArgumentList '--smoke-exit' -Wait -PassThru
-    if ($smokeProc.ExitCode -ne 0) {
-        throw "WinExe --smoke-exit returned non-zero exit code: $($smokeProc.ExitCode)"
-    }
-    $smokeProc.Dispose()
-    Write-Host '[PASS] WinExe --smoke-exit GUI smoke check exited 0' -ForegroundColor Cyan
-
+    Test-ReadOnlyGuiStartup -Executable $smokeTargetExe
     Write-Host '[ALL CHECKS PASSED] Core unit tests + standalone/EmbedDb WinExe builds succeeded.' -ForegroundColor Green
 } finally {
-    if (Test-Path -LiteralPath $sampleEmbedExe) {
-        Remove-Item -LiteralPath $sampleEmbedExe -Force -ErrorAction SilentlyContinue
-    }
-    if (Test-Path -LiteralPath $testStage) {
+    if ($testStage.StartsWith($testStageParent + '\', [StringComparison]::OrdinalIgnoreCase) -and
+        (Test-Path -LiteralPath $testStage)) {
         Remove-Item -LiteralPath $testStage -Recurse -Force -ErrorAction SilentlyContinue
     }
 }

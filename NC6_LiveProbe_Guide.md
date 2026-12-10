@@ -1,6 +1,6 @@
 # NetClient6 자산 필드 읽기
 
-Windows PowerShell 5.1의 Nc6Win32Probe는 NetClient6 정보 창의 자식 핸들을 EnumChildWindows로 열거합니다. GetClassName으로 클래스가 정확히 Edit인 컨트롤을 선별하고, GetDlgCtrlID로 필드를 식별한 뒤 WM_GETTEXT로 값을 읽습니다. 원격 정보 창의 표시 값은 개인 정보로 취급하세요.
+C# WinForms 앱의 NetClient6 서비스는 정보 창의 자식 핸들을 `EnumChildWindows`로 열거합니다. `GetClassName`으로 클래스가 정확히 `Edit`인 컨트롤을 선별하고, `GetDlgCtrlID`로 필드를 식별한 뒤 `WM_GETTEXT`로 값을 읽습니다. 정보 창의 표시 값은 개인 정보로 취급하세요.
 
 | 컨트롤 ID | 필드 |
 | --- | --- |

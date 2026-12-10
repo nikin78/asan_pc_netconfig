@@ -32,8 +32,8 @@
 2. **절대 차단 항목:** 실제 직원 실명, 실제 개인/업무 민감 데이터, 외부 API 키/토큰.
 3. **레거시 이력 예외(배포 보류 금지):** `v1.0.0` 이전 과거 `main` 커밋 이력 및 `v0.*`/`v6.*` 태그에 잔존한 사내 사설 IP와 현장 설정값은 저장소 소유자가 명시적으로 허용한 레거시 이력임. 따라서 **`HEAD` 추적 파일과 신규 변경분·신규 릴리즈 노트에 문제가 없다면, 과거 커밋/태그 이력만을 이유로 `git push`나 `gh release`를 보류하지 않는다.**
 4. **신규 코드 작성 원칙 유지:** 새 소스·테스트·문서·릴리즈 노트에는 실제 사내 IP·계정 평문을 직접 쓰지 않고 `config/site.local.json`(비추적) 또는 더미 값(`192.0.2.x`)만 사용하며, 감사 중 만든 임시 스크립트는 즉시 삭제한다.
-5. **배포 산출물 규칙 일반화:** 앱은 Windows 10 / 11용 `.NET Framework 4.8` `AnyCPU` `WinExe`이며, 배포 파일명 표기를 `dist/Asan_PC_NetConfig_v{VERSION}.exe`로 일반화한다.
+5. **배포 산출물:** Windows 10 / 11용 `.NET Framework 4.8` `AnyCPU` 단일 `WinExe`의 파일명은 `dist/Asan_PC_NetConfig_v{VERSION}.exe`다. 공개 배포에는 민감정보 감사 기준을 통과한 산출물 및 해당 `SHA256SUMS.txt`를 사용한다.
 
 ## 4. 완료 검증 기준
-- `VERSION`은 배포 파일명(`dist/Asan_PC_NetConfig_v{VERSION}.exe`)의 기준이며 저장소 링크는 `nikin78/asan_pc_netconfig`를 사용한다.
-- 수정 후 `scripts/build.ps1` 기본·`-EmbedDb` 빌드 성공, 외부 런타임 DLL 0개 확인, `tests/` 단위 테스트 100% 통과를 검증한다.
+- `VERSION`을 배포 파일명의 기준으로 삼고 `AssemblyInfo.cs`와 `AsanPcNetConfig.csproj`의 버전을 동기화한다. 저장소 링크는 `nikin78/asan_pc_netconfig`를 사용한다.
+- `scripts/build.ps1` 기본·`-EmbedDb` 빌드에서 컴파일 경고와 외부 런타임 DLL이 0개인지 확인한다. `tests/run_tests.ps1`로 테스트 전수 통과, PE GUI 서브시스템, 내장 리소스, 한글 읽기 전용 경로의 첫 화면 표시와 실행 폴더 무기록을 검증한다.
