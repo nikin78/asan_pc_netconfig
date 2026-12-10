@@ -1,8 +1,11 @@
 dist/
 reference/
 .handoff/
+**/bin/
+**/obj/
 config/site.local.json
 data/*.csv
 !data/Asan_AssetDB.sample.csv
 *.log
 AsanNetBackup_*.json
+@네트워크백업_*.json
