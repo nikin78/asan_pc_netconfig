@@ -29,10 +29,11 @@
 
 ## 배포 및 민감정보 감사 정책
 1. **감사 대상(필수):** `HEAD` 기준 현재 추적 파일, 이번 릴리즈의 신규 변경분(`git diff`), 신규 `README.md`/`docs/`/`tests/`, 신규 릴리즈 노트 및 비내장 공개 산출물.
-2. **절대 차단 항목:** 실제 직원 실명, 실제 개인/업무 민감 데이터, 외부 API 키/토큰.
+2. **감사 대상의 절대 차단 항목:** 실제 직원 실명, 실제 개인/업무 민감 데이터, 외부 API 키/토큰.
 3. **레거시 이력 예외(배포 보류 금지):** `v1.0.0` 이전 과거 `main` 커밋 이력 및 `v0.*`/`v6.*` 태그에 잔존한 사내 사설 IP와 현장 설정값은 저장소 소유자가 명시적으로 허용한 레거시 이력임. 따라서 **`HEAD` 추적 파일과 신규 변경분·신규 릴리즈 노트에 문제가 없다면, 과거 커밋/태그 이력만을 이유로 `git push`나 `gh release`를 보류하지 않는다.**
 4. **신규 코드 작성 원칙 유지:** 새 소스·테스트·문서·릴리즈 노트에는 실제 사내 IP·계정 평문을 직접 쓰지 않고 `config/site.local.json`(비추적) 또는 더미 값(`192.0.2.x`)만 사용하며, 감사 중 만든 임시 스크립트는 즉시 삭제한다.
-5. **배포 산출물:** Windows 10 / 11용 `.NET Framework 4.8` `AnyCPU` 단일 `WinExe`의 파일명은 `dist/Asan_PC_NetConfig_v{VERSION}.exe`다. 공개 배포에는 민감정보 감사 기준을 통과한 산출물 및 해당 `SHA256SUMS.txt`를 사용한다.
+5. **배포 산출물:** Windows 10 / 11용 `.NET Framework 4.8` `AnyCPU` 단일 `WinExe`의 파일명은 `dist/Asan_PC_NetConfig_v{VERSION}.exe`다. 비내장 공개 배포에는 민감정보 감사 기준을 통과한 산출물 및 해당 `SHA256SUMS.txt`를 사용한다.
+6. **릴리즈 산출물 배포 허용:** 저장소 소유자는 실제 자산 DB와 현장 설정 리소스를 내장한 완제품의 GitHub Release 업로드를 승인했다. 저장소 가시성(`Public`/`Private`)과 무관하게 `scripts/build.ps1 -EmbedDb`로 생성한 `dist/Asan_PC_NetConfig_v{VERSION}.exe`와 `dist/SHA256SUMS.txt`를 별도 보류 없이 GitHub Release(`--latest`)에 업로드한다. `.gitignore` 대상인 `data/Asan_AssetDB.csv`, `config/site.local.json`, `dist/`는 Git 커밋에 스테이징하지 않는다.
 
 ## 4. 완료 검증 기준
 - `VERSION`을 배포 파일명의 기준으로 삼고 `AssemblyInfo.cs`와 `AsanPcNetConfig.csproj`의 버전을 동기화한다. 저장소 링크는 `nikin78/asan_pc_netconfig`를 사용한다.
