@@ -63,6 +63,7 @@
     <Compile Include="NetworkAndWifiTests.cs" />
     <Compile Include="Ipv4AndIdentityTests.cs" />
     <Compile Include="NetClient6AndBugReportTests.cs" />
+    <Compile Include="WinFormsUiTests.cs" />
     <Compile Include="Program.cs" />
   </ItemGroup>
 

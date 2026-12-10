@@ -63,13 +63,35 @@ try {
     }
     Write-Host "[PASS] Embedded WinExe manifest resources verified ($($resNames -join ', '))" -ForegroundColor Cyan
 
-    # Verify --verify-core exit code 0 with zero console window
-    $verifyProc = Start-Process -FilePath $sampleEmbedExe -ArgumentList '--verify-core' -Wait -PassThru
+    # Verify --verify-core and --smoke-exit return 0 with zero console window.
+    # If running non-elevated, build an asInvoker copy in $testStage so UAC does not block automated smoke checks.
+    $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+    $isElevated = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    $smokeTargetExe = $sampleEmbedExe
+    if (-not $isElevated) {
+        $smokeOutDir = Join-Path $testStage 'smoke-asinvoker\'
+        [void][IO.Directory]::CreateDirectory($smokeOutDir)
+        $appCsproj = Join-Path $projectRoot 'src\AsanPcNetConfig\AsanPcNetConfig.csproj'
+        & $msbuild $appCsproj '/nologo' '/verbosity:minimal' '/t:Rebuild' '/p:Configuration=Release' '/p:Platform=AnyCPU' '/p:NoWin32Manifest=true' "/p:OutputPath=$smokeOutDir" "/p:BaseIntermediateOutputPath=$($testStage)\smoke-obj\"
+        if ($LASTEXITCODE -ne 0) {
+            throw "Non-elevated smoke twin compilation failed (ExitCode=$LASTEXITCODE)."
+        }
+        $smokeTargetExe = Join-Path $smokeOutDir 'AsanPcNetConfig.exe'
+    }
+
+    $verifyProc = Start-Process -FilePath $smokeTargetExe -ArgumentList '--verify-core' -Wait -PassThru
     if ($verifyProc.ExitCode -ne 0) {
         throw "WinExe --verify-core returned non-zero exit code: $($verifyProc.ExitCode)"
     }
     $verifyProc.Dispose()
     Write-Host '[PASS] WinExe --verify-core smoke check exited 0' -ForegroundColor Cyan
+
+    $smokeProc = Start-Process -FilePath $smokeTargetExe -ArgumentList '--smoke-exit' -Wait -PassThru
+    if ($smokeProc.ExitCode -ne 0) {
+        throw "WinExe --smoke-exit returned non-zero exit code: $($smokeProc.ExitCode)"
+    }
+    $smokeProc.Dispose()
+    Write-Host '[PASS] WinExe --smoke-exit GUI smoke check exited 0' -ForegroundColor Cyan
 
     Write-Host '[ALL CHECKS PASSED] Core unit tests + standalone/EmbedDb WinExe builds succeeded.' -ForegroundColor Green
 } finally {

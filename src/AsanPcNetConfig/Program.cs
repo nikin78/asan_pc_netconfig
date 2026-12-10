@@ -1,9 +1,10 @@
 using System;
-using System.Drawing;
 using System.Reflection;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using AsanPcNetConfig.Services;
+using AsanPcNetConfig.UI;
 
 namespace AsanPcNetConfig
 {
@@ -36,7 +37,9 @@ namespace AsanPcNetConfig
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
             Application.ThreadException += OnUiThreadException;
             AppDomain.CurrentDomain.UnhandledException += OnAppDomainUnhandledException;
+            TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
 
+            bool smokeExit = false;
             if (args != null)
             {
                 for (int i = 0; i < args.Length; i++)
@@ -45,14 +48,34 @@ namespace AsanPcNetConfig
                     {
                         return 0;
                     }
+
+                    if (String.Equals(args[i], "--smoke-exit", StringComparison.OrdinalIgnoreCase))
+                    {
+                        smokeExit = true;
+                    }
                 }
             }
 
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            using (Form shellStub = CreatePhaseOneStubForm())
+
+            if (smokeExit)
             {
-                Application.Run(shellStub);
+                using (MainForm smokeForm = new MainForm(new AppSessionContext(), false))
+                {
+                    smokeForm.Shown += delegate
+                    {
+                        smokeForm.BeginInvoke(new Action(delegate { smokeForm.Close(); }));
+                    };
+                    Application.Run(smokeForm);
+                }
+
+                return 0;
+            }
+
+            using (MainForm mainForm = new MainForm())
+            {
+                Application.Run(mainForm);
             }
 
             return 0;
@@ -69,23 +92,13 @@ namespace AsanPcNetConfig
             AutoBugReportService.Default.RecordError("AppDomain.UnhandledException", ex, null);
         }
 
-        private static Form CreatePhaseOneStubForm()
+        private static void OnUnobservedTaskException(object sender, UnobservedTaskExceptionEventArgs e)
         {
-            Form form = new Form();
-            form.Text = "Asan PC NetConfig " + GetAppVersion();
-            form.StartPosition = FormStartPosition.CenterScreen;
-            form.MinimumSize = new Size(960, 640);
-            form.ClientSize = new Size(1040, 720);
-            form.BackColor = Color.FromArgb(231, 238, 238);
-            form.Font = new Font("맑은 고딕", 9.0f, FontStyle.Regular);
-
-            Label label = new Label();
-            label.Dock = DockStyle.Fill;
-            label.TextAlign = ContentAlignment.MiddleCenter;
-            label.ForeColor = Color.FromArgb(20, 34, 35);
-            label.Text = "Asan PC NetConfig " + GetAppVersion() + " Core Engine Ready";
-            form.Controls.Add(label);
-            return form;
+            if (e != null)
+            {
+                AutoBugReportService.Default.RecordError("TaskScheduler.UnobservedTaskException", e.Exception, null);
+                e.SetObserved();
+            }
         }
     }
 }

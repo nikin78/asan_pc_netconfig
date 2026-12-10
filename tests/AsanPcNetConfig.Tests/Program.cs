@@ -24,6 +24,7 @@ namespace AsanPcNetConfig.Tests
                 NetworkAndWifiTests.RunAll(tempRoot);
                 Ipv4AndIdentityTests.RunAll();
                 NetClient6AndBugReportTests.RunAll(tempRoot);
+                WinFormsUiTests.RunAll(tempRoot);
 
                 Console.WriteLine("------------------------------------------------------------------------");
                 Console.WriteLine(String.Format(
