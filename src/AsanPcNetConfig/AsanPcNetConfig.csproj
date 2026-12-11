@@ -10,7 +10,7 @@
     <AppDesignerFolder>Properties</AppDesignerFolder>
     <RootNamespace>AsanPcNetConfig</RootNamespace>
     <AssemblyName>AsanPcNetConfig</AssemblyName>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <PlatformTarget>AnyCPU</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
     <LangVersion>5</LangVersion>

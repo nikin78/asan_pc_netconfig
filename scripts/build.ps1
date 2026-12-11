@@ -12,6 +12,7 @@ param(
     [string]$ProjectRoot = '',
     [string]$OutputPath = '',
     [string]$AssetDbPath = '',
+    [ValidateNotNullOrEmpty()][byte[]]$AssetDbBytes,
     [switch]$SiteConfig,
     [Parameter(Position = 0)][string]$SiteConfigPath = '',
     [switch]$EmbedDb,
@@ -20,6 +21,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+
+if ($PSBoundParameters.ContainsKey('AssetDbBytes') -and (-not $EmbedDb -or $AssetDbPath)) {
+    throw 'AssetDbBytes requires -EmbedDb and cannot be combined with -AssetDbPath.'
+}
 
 if ([string]::IsNullOrWhiteSpace($ProjectRoot)) {
     $ProjectRoot = Split-Path -Parent $PSScriptRoot
@@ -183,12 +188,16 @@ try {
     }
 
     if ($EmbedDb) {
-        if (-not (Test-Path -LiteralPath $dataCsv -PathType Leaf)) {
+        if (-not $AssetDbBytes -and -not (Test-Path -LiteralPath $dataCsv -PathType Leaf)) {
             throw "-EmbedDb specified, but DB file was not found: $dataCsv"
         }
 
         Add-Type -AssemblyName Microsoft.VisualBasic
-        $csvStream = [IO.File]::OpenRead($dataCsv)
+        $csvStream = if ($AssetDbBytes) {
+            [IO.MemoryStream]::new($AssetDbBytes, $false)
+        } else {
+            [IO.File]::OpenRead($dataCsv)
+        }
         $ms = New-Object System.IO.MemoryStream
         try {
             if ($csvStream.ReadByte() -ne 0xEF -or $csvStream.ReadByte() -ne 0xBB -or $csvStream.ReadByte() -ne 0xBF) {
