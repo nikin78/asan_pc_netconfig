@@ -192,7 +192,11 @@ namespace AsanPcNetConfig.UI
             int x = mainBounds.Right + 8;
             if (x + panelSize.Width > workingArea.Right)
             {
-                x = mainBounds.Left - panelSize.Width - 8;
+                int left = mainBounds.Left - panelSize.Width - 8;
+                if (left >= workingArea.Left || mainBounds.Left - workingArea.Left >= workingArea.Right - mainBounds.Right)
+                {
+                    x = left;
+                }
             }
 
             if (x < workingArea.Left)

@@ -137,7 +137,7 @@ namespace AsanPcNetConfig.Tests
                 string driveDDir = TestAssert.CreateTempSubDir(caseDir, "driveD");
 
                 AppSessionContext ctx = BuildMockSession(caseDir, desktopDir, true);
-                using (MainForm form = new MainForm(ctx, false))
+                using (MainForm form = CreateTestForm(ctx, desktopDir, driveCDir, driveDDir))
                 {
                     form.Show();
                     form.RefreshFromContext(true);
@@ -155,7 +155,6 @@ namespace AsanPcNetConfig.Tests
                     TestAssert.Contains("가상 1", form.BackupPage.ExcludedSummaryText, "Excluded summary mentions Virtual");
 
                     // Quick-save toggle chips (no dropdown)
-                    form.BackupPage.SetPresetDirectoriesForTest(desktopDir, driveCDir, driveDDir);
                     TestAssert.Equal(desktopDir, form.BackupPage.SelectedSaveDirectory, "Default quick-save directory is Desktop");
                     TestAssert.True(form.BackupPage.DesktopChip.IsSelected, "Desktop chip selected by default");
                     TestAssert.Contains("@네트워크백업_C249901H3_192.0.2.42_", form.BackupPage.PreviewFileName, "Backup preview filename format");
@@ -180,7 +179,7 @@ namespace AsanPcNetConfig.Tests
                 string desktopDir = TestAssert.CreateTempSubDir(caseDir, "desktop");
                 AppSessionContext ctx = BuildMockSession(caseDir, desktopDir, true);
 
-                using (MainForm form = new MainForm(ctx, false))
+                using (MainForm form = CreateTestForm(ctx, desktopDir, desktopDir, null))
                 {
                     form.Show();
                     form.RefreshFromContext(true);
@@ -226,6 +225,12 @@ namespace AsanPcNetConfig.Tests
                 Point leftPos = NetClientSidePanelForm.CalculateDockLocation(mainNearRight, panelSize, workingArea);
                 TestAssert.Equal(mainNearRight.Left - panelSize.Width - 8, leftPos.X, "Side panel flips to left when right overflows");
 
+                Rectangle narrowArea = new Rectangle(0, 0, 1280, 720);
+                Rectangle narrowMain = new Rectangle(0, 0, 1040, 680);
+                TestAssert.Equal(narrowArea.Right - panelSize.Width,
+                    NetClientSidePanelForm.CalculateDockLocation(narrowMain, panelSize, narrowArea).X,
+                    "Side panel overlaps the main form as little as possible when neither side fits");
+
                 // Live UI test: ManualRequired priority + counts + reuse + clean disposal
                 string caseDir = TestAssert.CreateTempSubDir(tempRoot, "ui-panel");
                 string desktopDir = TestAssert.CreateTempSubDir(caseDir, "desktop");
@@ -239,7 +244,7 @@ namespace AsanPcNetConfig.Tests
                 ctx.LastNetClientWriteResult = writeRes;
 
                 NetClientSidePanelForm trackedPanel;
-                using (MainForm form = new MainForm(ctx, false))
+                using (MainForm form = CreateTestForm(ctx, desktopDir, desktopDir, null))
                 {
                     form.Show();
                     form.RefreshFromContext(true);
@@ -276,7 +281,7 @@ namespace AsanPcNetConfig.Tests
                 string desktopDir = TestAssert.CreateTempSubDir(caseDir, "desktop");
                 AppSessionContext ctx = BuildMockSession(caseDir, desktopDir, false);
 
-                using (MainForm form = new MainForm(ctx, false))
+                using (MainForm form = CreateTestForm(ctx, desktopDir, desktopDir, null))
                 {
                     form.Show();
                     form.RefreshFromContext(false);
@@ -308,7 +313,7 @@ namespace AsanPcNetConfig.Tests
                 writeRes.AutoFilled[NetClient6ControlIds.EmpId] = "E000123";
                 ctxConfigured.LastNetClientWriteResult = writeRes;
 
-                using (MainForm form = new MainForm(ctxConfigured, false))
+                using (MainForm form = CreateTestForm(ctxConfigured, desktopDir, desktopDir, null))
                 {
                     form.ClientSize = new Size(1040, 720);
                     form.Show();
@@ -334,7 +339,7 @@ namespace AsanPcNetConfig.Tests
 
                 // 2) Minimum size 960x640 + Unconfigured warning banner audit
                 AppSessionContext ctxUnconfigured = BuildMockSession(caseDir, desktopDir, false);
-                using (MainForm minForm = new MainForm(ctxUnconfigured, false))
+                using (MainForm minForm = CreateTestForm(ctxUnconfigured, desktopDir, desktopDir, null))
                 {
                     minForm.Size = new Size(960, 640);
                     minForm.Show();
@@ -347,6 +352,13 @@ namespace AsanPcNetConfig.Tests
                     minForm.Close();
                 }
             });
+        }
+
+        private static MainForm CreateTestForm(AppSessionContext context, string desktopDir, string driveCDir, string driveDDir)
+        {
+            MainForm form = new MainForm(context, false);
+            form.BackupPage.SetPresetDirectoriesForTest(desktopDir, driveCDir, driveDDir);
+            return form;
         }
 
         private static AppSessionContext BuildMockSession(string rootDir, string desktopDir, bool configuredSite)

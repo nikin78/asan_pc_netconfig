@@ -29,16 +29,16 @@ namespace AsanPcNetConfig.Services
 
             try
             {
-                int currentSessionId;
-                using (Process self = Process.GetCurrentProcess())
-                {
-                    currentSessionId = self.SessionId;
-                }
-
                 processes = Process.GetProcessesByName("n6clientui");
                 if (processes == null || processes.Length == 0)
                 {
                     return handles;
+                }
+
+                int currentSessionId;
+                using (Process self = Process.GetCurrentProcess())
+                {
+                    currentSessionId = self.SessionId;
                 }
 
                 for (int i = 0; i < processes.Length; i++)

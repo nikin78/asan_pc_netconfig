@@ -655,7 +655,7 @@ namespace AsanPcNetConfig.UI
 
         private void RefreshSaveLocationAvailability()
         {
-            if (!IsSelectableFixedDirectory(_driveDDir) && String.Equals(_selectedPreset, "DriveD", StringComparison.Ordinal))
+            if (String.Equals(_selectedPreset, "DriveD", StringComparison.Ordinal) && !IsSelectableFixedDirectory(_driveDDir))
             {
                 _selectedPreset = "Desktop";
                 SelectedSaveDirectory = _desktopDir;

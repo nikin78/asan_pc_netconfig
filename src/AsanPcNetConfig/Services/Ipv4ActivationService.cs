@@ -635,7 +635,8 @@ namespace AsanPcNetConfig.Services
 
         public ActivationPingResult TestActivationPing(string gateway, SiteConfigSnapshot siteConfig, int timeoutMilliseconds)
         {
-            return TestActivationPingAsync(gateway, siteConfig, timeoutMilliseconds).GetAwaiter().GetResult();
+            // Framework Ping posts completion to the context that started it.
+            return Task.Run(() => TestActivationPingAsync(gateway, siteConfig, timeoutMilliseconds)).GetAwaiter().GetResult();
         }
 
         public static ActivationSupportCard BuildSupportCard(
